@@ -789,6 +789,7 @@ export const jsOrder = [
   'src/features/steps/StepsSummaryPanel.js',
   'src/views/StepsDetailView.js',
   'src/views/SettingsView.js',
+  'src/views/ProjectUsageView.js',
   'src/App.js',
   'src/components/layout/overlayHostAnchors.js',
   'src/components/layout/overlay/overlayZoneManager.js',

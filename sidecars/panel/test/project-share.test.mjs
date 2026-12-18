@@ -43,3 +43,20 @@ test('missing inputs never invent percentages',()=>{
   for (const patch of [{rateEstimate:null},{usedPct:null},{resetTime:null},{resetTime:'2020-01-01'}])
     assert.equal(projectUsageRows({...data,...patch},false).rows[0].points,null);
 });
+
+import { projectWindowMatrix } from '../src/views/ProjectUsageView.js';
+import { getViewTabs } from '../src/store/uiStore.js';
+test('project tab survives disabling consumption',()=>{
+  for (const includeConsumption of [true,false])
+    assert.equal(getViewTabs({includeConsumption}).filter(x=>x.value==='projects').length,1);
+});
+test('matrix keeps independent windows, unbound, and same-name projects',()=>{
+  const row=(path,tokens)=>({path,label:'src',tokens,costs:[['A',1]]});
+  const m=projectWindowMatrix({...data,cycle5h:{projects:[row('/a/src',12),row('',1)]},
+    cycleWeekly:{projects:[row('/b/src',100),row('/a/src',32)]}});
+  assert.deepEqual(m.rows.map(r=>r.path),['/b/src','/a/src','']);
+  assert.equal(m.rows[0].cells[0],undefined);
+  assert.deepEqual(m.rows[1].cells.map(c=>c.tokens),[12,32]);
+  assert.deepEqual(m.rows[1].cells.map(c=>c.points),[3,1]);
+  assert.deepEqual(m.residual,[4,18]);
+});

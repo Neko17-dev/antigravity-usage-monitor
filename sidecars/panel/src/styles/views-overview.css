@@ -2758,3 +2758,16 @@
 .ctx-cache-ttl-pill > .svg-icon {
   flex-shrink: 0;
 }
+.project-usage { font-size: 13px; gap: 8px; }
+.project-usage > * { flex: none; }
+.project-usage small { font-size: 12px; line-height: 1.6; color: var(--text-secondary); }
+.pu-card { padding: 12px; background: var(--panel-bg); border-radius: 14px; }
+.pu-line { display:grid; grid-template-columns:minmax(0,1fr) repeat(2,minmax(0,1.1fr)); align-items:center; text-align:right; padding:8px 0; gap:5px; font-variant-numeric:tabular-nums; line-height:1.5; overflow-wrap:anywhere; }
+.pu-line > :first-child { text-align:left; }
+.pu-line + .pu-line { border-top:1px solid color-mix(in srgb,currentColor 10%, transparent); }
+.pu-line strong { color:var(--modern-active-accent); font-size:12px; }
+.pu-head,.pu-rest,.pu-rest strong { color:var(--text-secondary); font-size:12px; }
+.pu-total { font-weight:600; }
+@container (max-width: 425px) {
+  .long-pill-nav:has(> button:nth-of-type(5)) .pill-tab .svg-icon { display:none; }
+}

@@ -3,7 +3,7 @@
  */
 
 import { createReactiveStore } from '../core/reactive.js';
-import { t } from '../i18n/index.js';
+import { getEffectiveLocale, t } from '../i18n/index.js';
 
 export function getViewTabs({ includeConsumption = true } = {}) {
   const tabs = [{ value: 'overview', label: t('nav.overview'), icon: 'pulse' }];
@@ -11,6 +11,7 @@ export function getViewTabs({ includeConsumption = true } = {}) {
     tabs.push({ value: 'consumption', label: t('nav.consumption'), icon: 'chart-bar' });
   }
   tabs.push(
+    { value: 'projects', label: getEffectiveLocale().startsWith('zh') ? '项目' : 'Projects', icon: 'folder' },
     { value: 'steps', label: t('nav.steps'), icon: 'table' },
     { value: 'settings', label: t('nav.settings'), icon: 'sliders' }
   );

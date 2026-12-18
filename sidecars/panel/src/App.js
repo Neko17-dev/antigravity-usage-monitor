@@ -30,6 +30,7 @@ import { dismissUiToast, getViewTabs, showUiToast, uiStore } from './store/uiSto
 import { BridgeStatusNotice } from './components/settings/BridgeStatusNotice.js';
 import { TopSessionHeader } from './components/layout/TopSessionHeader.js';
 import { TopLongPillNav } from './components/ui/TopLongPillNav.js';
+import { ProjectUsageView } from './views/ProjectUsageView.js';
 import { LiveOverviewView } from './views/LiveOverviewView.js';
 import { ConsumptionView } from './views/ConsumptionView.js';
 import { StepsDetailView } from './views/StepsDetailView.js';
@@ -74,6 +75,7 @@ export const App = defineComponent({
       },
     });
 
+    const projectView = ProjectUsageView();
     const overviewView = LiveOverviewView();
     const consumptionView = ConsumptionView();
     const stepsView = StepsDetailView({ onLayoutChange });
@@ -113,6 +115,7 @@ export const App = defineComponent({
     }
 
     const viewMap = {
+      projects: projectView.el,
       overview: overviewView.el,
       consumption: consumptionView.el,
       steps: stepsView.el,
@@ -120,6 +123,7 @@ export const App = defineComponent({
     };
 
     const stageEl = h('div', { className: 'viewport-stage' }, [
+      projectView.el,
       overviewView.el,
       consumptionView.el,
       stepsView.el,
@@ -425,6 +429,7 @@ export const App = defineComponent({
       globalBridgeNotice.destroy();
       sessionHeader.destroy();
       topPillNav.destroy();
+      projectView.destroy();
       overviewView.destroy();
       consumptionView.destroy();
       stepsView.destroy();

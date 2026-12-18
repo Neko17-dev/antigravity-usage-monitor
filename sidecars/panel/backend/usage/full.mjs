@@ -70,6 +70,25 @@ const SUBAGENT_CONCURRENCY_WINDOW_MS = 3 * 60 * 1000;
  *   modelInputs?: { catalogRevision: number, dynamicModelMap: Map }
  * }} params
  */
+function addProjectStep(bucket, workspace, model, usage) {
+  const projects = bucket.projects ??= new Map();
+  const id = workspace?.workspaceKey ?? '';
+  if (!projects.has(id)) projects.set(id, {
+    label: workspace?.label || '', path: workspace?.workspacePath || '',
+    tokens: 0, calls: 0, costs: new Map(), unpriced: false,
+  });
+  const row = projects.get(id);
+  row.tokens += usage.stepTotalTokens;
+  row.calls++;
+  if (usage.unpriced || !(usage.resolvedCost > 0)) row.unpriced = true;
+  else row.costs.set(model, (row.costs.get(model) || 0) + usage.resolvedCost);
+}
+
+function projectSummary(bucket) {
+  return Array.from(bucket.projects?.values() || [], ({ costs, ...row }) =>
+    ({ ...row, costs: [...costs] })).sort((a, b) => b.tokens - a.tokens);
+}
+
 export function aggregateMultiWindowUsage({
   filterOpts = {},
   cycleAnchors = {},
@@ -417,8 +436,8 @@ export function aggregateMultiWindowUsage({
       recent10mCostUsd += sStat.costUsd;
     }
     poolCycleStats.set(poolKey, {
-      cycle5h: formatCycleSummary(entry.b5h),
-      cycleWeekly: formatCycleSummary(entry.bWk),
+      cycle5h: { ...formatCycleSummary(entry.b5h), projects: projectSummary(entry.b5h) },
+      cycleWeekly: { ...formatCycleSummary(entry.bWk), projects: projectSummary(entry.bWk) },
       pricedTokens5h: Math.round(entry.pricedTokens5h || 0),
       pricedTokensWeekly: Math.round(entry.pricedTokensWk || 0),
       exactCost5hUsd: +entry.b5h.costUsd.toFixed(6),
@@ -688,6 +707,7 @@ export function aggregateMultiWindowUsage({
           const quotaModelKey = mInfo.baseLabel || mInfo.label || '';
           if (qMs >= poolBucketEntry.start5hMs) {
             accumulateStepIntoBucket(poolBucketEntry.b5h, stepUsage, cascadeId);
+            addProjectStep(poolBucketEntry.b5h, workspace, quotaModelKey, stepUsage);
             if (stepUsage.resolvedCost > 0 && stepTotalTokens > 0) {
               poolBucketEntry.pricedTokens5h += stepTotalTokens;
             }
@@ -706,6 +726,7 @@ export function aggregateMultiWindowUsage({
           }
           if (qMs >= poolBucketEntry.startWkMs) {
             accumulateStepIntoBucket(poolBucketEntry.bWk, stepUsage, cascadeId);
+            addProjectStep(poolBucketEntry.bWk, workspace, quotaModelKey, stepUsage);
             if (stepUsage.resolvedCost > 0 && stepTotalTokens > 0) {
               poolBucketEntry.pricedTokensWk += stepTotalTokens;
             }

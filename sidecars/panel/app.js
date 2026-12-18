@@ -51412,7 +51412,7 @@ return { CTX_CHANNEL_DEFS, formatContextLegendPct, ContextWindowWidget };
 })();
 
 // --- src/components/widgets/QuotaPoolsWidget.js ---
-const { QUOTA_5H_WINDOW_MS, QUOTA_WEEKLY_WINDOW_MS, QUOTA_PACE_WINDOW_TOLERANCE_MS, QUOTA_PACE_OVERPACE_THRESHOLD_PCT, computeQuotaPaceInfo, buildQuotaPoolItems, createPoolQuotaRow, formatQuotaSummaryFooter, syncPoolQuotaRow, quotaPoolRowSig, buildExternalChannelItems, externalChannelRowSig, formatAccountTierBadge, maskAccountLabel, QuotaPoolsWidget } = (() => {
+const { QUOTA_5H_WINDOW_MS, QUOTA_WEEKLY_WINDOW_MS, QUOTA_PACE_WINDOW_TOLERANCE_MS, QUOTA_PACE_OVERPACE_THRESHOLD_PCT, computeQuotaPaceInfo, buildQuotaPoolItems, createPoolQuotaRow, formatQuotaSummaryFooter, syncPoolQuotaRow, quotaPoolRowSig, buildExternalChannelItems, externalChannelRowSig, formatAccountTierBadge, maskAccountLabel, projectUsageRows, QuotaPoolsWidget } = (() => {
 const QUOTA_RING_R = 6;
 const QUOTA_RING_CIRC = +(2 * Math.PI * QUOTA_RING_R).toFixed(2);
 const QUOTA_5H_WINDOW_MS = 5 * 3600_000;
@@ -52864,13 +52864,62 @@ eqCells
 }
 return h('div',{className: `quota-rate-model-row${isFallback ? ' is-fallback' : ''}`},cardChildren);
 }
+
+function projectUsageRows(pool,weekly){
+const cycle = weekly ? pool.cycleWeekly : pool.cycle5h;
+const used = weekly ? pool.weeklyUsedPct : pool.usedPct;
+const reset = weekly ? pool.weeklyResetTime : pool.resetTime;
+const field = weekly ? 'rateWeeklyPctPerUsd' : 'rate5hPctPerUsd';
+const rates = new Map((pool.rateEstimate?.models ||[]).map(m =>[m.model,m[field]]));
+const rows =(cycle?.projects ||[]).map(p =>{
+let points = 0;
+for(const[model,cost]of p.costs){
+const rate = rates.get(model)?? pool.rateEstimate?.[field];
+if(!Number.isFinite(rate)|| rate <= 0)return{...p,points: null};
+points += rate * cost;
+}
+return{...p,points: p.unpriced || !p.costs.length ? null : points};
+});
+const total = rows.reduce((n,r)=> n +(r.points ?? 0),0);
+const valid = Number.isFinite(used)&& used >= 0 && used <= 100 && Date.parse(reset)> Date.now();
+for(const row of rows){
+if(!valid)row.points = null;
+else if(total > used && row.points !== null)row.points *= used / total;
+}
+return{rows,residual: valid ? Math.max(0,used - total): null};
+}
+function projectUsageCard(p){
+const zh = getEffectiveLocale().startsWith('zh');
+const blocks =[];
+for(const weekly of[false,true]){
+const{rows,residual} = projectUsageRows(p,weekly);
+if(!rows.length)continue;
+const cell =(text,title)=> h('td',{text,title,style: 'padding:3px;overflow-wrap:anywhere'});
+const tr =(...cells)=> h('tr',{},cells);
+const body =[tr(cell(weekly ?(zh ? '本周' : 'Week'): '5h'),cell('Token'),cell(zh ? '估算占总额' : 'Est. / cap'))];
+for(const r of rows){
+const label = r.label ||(zh ? '未绑定' : 'Unbound');
+body.push(tr(cell(label,r.path),cell(r.tokens.toLocaleString()),
+cell(r.points === null ? '—' : r.points.toFixed(2)+ '%')));
+}
+if(residual >= 0.005)body.push(tr(cell(zh ? '未归属' : 'Residual'),cell('—'),cell(residual.toFixed(2)+ '%')));
+blocks.push(h('table',{style: 'width:100%;font-variant-numeric:tabular-nums'},[h('tbody',{},body)]));
+}
+if(!blocks.length)return null;
+return h('div',{className: 'quota-rate-pool-group'},[
+h('strong',{text:(p.poolLabel || p.poolKey)+(zh ? ' · 项目用量' : ' · Projects')}),
+...blocks,
+h('small',{text: zh ? '按费用与历史速率估算，非官方账单。— 表示数据不足。无重置时间时使用近5小时或自然周。' :
+'Cost × historical rates, not billed usage. — insufficient data. Fallback: last 5h / calendar week.'}),
+]);
+}
 function buildRatePopoverSig(data){
 const locale = getEffectiveLocale();
 const acct = String(data?.account?.email || data?.account?.name || '').trim();
 const allowExternal = data?.settings?.detectExternalQuotaUsage === true;
 const pools = Array.isArray(data?.quotas?.pools)? data.quotas.pools :[];
 const poolSig = pools
-.map((p)=> `${p.poolKey || ''}:${p.poolLabel || ''}:${JSON.stringify(p.rateEstimate || null)}`)
+.map((p)=> `${p.poolKey || ''}:${p.poolLabel || ''}:${JSON.stringify([p.rateEstimate,p.cycle5h,p.cycleWeekly,p.usedPct,p.weeklyUsedPct,p.resetTime,p.weeklyResetTime])}`)
 .join('|');
 return `${locale}|${acct}|${allowExternal ? 1 : 0}|${poolSig}`;
 }
@@ -53021,6 +53070,8 @@ const rawPools = Array.isArray(data?.quotas?.pools)? data.quotas.pools :[];
 const allowExternal = data?.settings?.detectExternalQuotaUsage === true;
 const populatedGroups =[];
 for(const p of rawPools){
+const card = p && projectUsageCard(p);
+if(card)populatedGroups.push(card);
 const est = p?.rateEstimate;
 if(!est || typeof est !== 'object')continue;
 const models = Array.isArray(est.models)? est.models :[];
@@ -53549,7 +53600,7 @@ ratePopoverEl,
 };
 },
 });
-return { QUOTA_5H_WINDOW_MS, QUOTA_WEEKLY_WINDOW_MS, QUOTA_PACE_WINDOW_TOLERANCE_MS, QUOTA_PACE_OVERPACE_THRESHOLD_PCT, computeQuotaPaceInfo, buildQuotaPoolItems, createPoolQuotaRow, formatQuotaSummaryFooter, syncPoolQuotaRow, quotaPoolRowSig, buildExternalChannelItems, externalChannelRowSig, formatAccountTierBadge, maskAccountLabel, QuotaPoolsWidget };
+return { QUOTA_5H_WINDOW_MS, QUOTA_WEEKLY_WINDOW_MS, QUOTA_PACE_WINDOW_TOLERANCE_MS, QUOTA_PACE_OVERPACE_THRESHOLD_PCT, computeQuotaPaceInfo, buildQuotaPoolItems, createPoolQuotaRow, formatQuotaSummaryFooter, syncPoolQuotaRow, quotaPoolRowSig, buildExternalChannelItems, externalChannelRowSig, formatAccountTierBadge, maskAccountLabel, projectUsageRows, QuotaPoolsWidget };
 })();
 
 // --- src/components/widgets/AccountQuotaTrendCard.js ---
